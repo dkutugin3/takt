@@ -4,8 +4,8 @@
 <h1 align="center">Takt</h1>
 <p align="center">CPU, GPU и память в строке меню macOS</p>
 <p align="center">
-  <a href="https://github.com/dkutugin3/takt/releases/download/v1.1/Takt-Mac.zip"><strong>Скачать Takt 1.1 для Apple Silicon</strong></a>
-  · <a href="https://github.com/dkutugin3/takt/releases/tag/v1.1">О релизе</a>
+  <a href="https://github.com/dkutugin3/takt/releases/latest/download/Takt-Mac.zip"><strong>Скачать Takt для Apple Silicon</strong></a>
+  · <a href="https://github.com/dkutugin3/takt/releases/latest">О релизе</a>
 </p>
 
 Takt показывает загрузку Mac в строке меню. Нажмите на индикатор, чтобы посмотреть графики за две минуты. Нажмите на график, чтобы увидеть до восьми процессов, которые сейчас больше всего используют этот ресурс.
@@ -19,7 +19,7 @@ Takt показывает загрузку Mac в строке меню. Наж�
 
 Нужен Mac с чипом Apple Silicon и macOS 14 или новее. Приложение проверено на Apple M4 с macOS 27.2. Интерфейс на русском языке.
 
-1. Скачайте [Takt-Mac.zip](https://github.com/dkutugin3/takt/releases/download/v1.1/Takt-Mac.zip) и распакуйте архив.
+1. Скачайте [Takt-Mac.zip](https://github.com/dkutugin3/takt/releases/latest/download/Takt-Mac.zip) и распакуйте архив.
 2. Переместите `Takt.app` в папку «Программы» и откройте его. В строке меню появятся три показателя. Приложение работает без отдельного окна и значка в Dock.
 
 Сборка подписана локально (ad hoc) и не проходила нотариальную проверку Apple. Если macOS блокирует запуск загруженного приложения, его можно [собрать из исходников](#сборка-из-исходников).
@@ -60,6 +60,14 @@ open build/Takt.app
 ```
 
 Сценарий собирает оптимизированный исполняемый файл и значок, подписывает приложение локально и проверяет подпись. Для одного пользователя достаточно одной копии приложения.
+
+## Сборка и выпуск через GitHub Actions
+
+[Пайплайн Takt](https://github.com/dkutugin3/takt/actions/workflows/release.yml) проверяет изменения в `main` и pull request. Он собирает приложение на macOS с Apple Silicon, запускает тесты без графического интерфейса, упаковывает приложение и проверяет подпись после распаковки.
+
+Для нового релиза обновите `CFBundleShortVersionString` и `CFBundleVersion` в `Info.plist`. Отправьте тег вида `v1.2` или `v1.2.1`, совпадающий с версией приложения. После успешной проверки GitHub Actions опубликует `Takt-Mac.zip` и `SHA256SUMS`, затем скачает опубликованный архив и проверит его контрольную сумму.
+
+Для уже созданного тега без релиза выберите **Actions → Takt → Run workflow**, оставьте ветку `main` и укажите тег. Исходники будут взяты из этого тега. Существующие релизы не перезаписываются.
 
 ## Проверка
 

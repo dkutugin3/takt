@@ -1,0 +1,132 @@
+name: Takt
+run-name: ${{ github.event_name == 'workflow_dispatch' && format('Release {0}', inputs.tag) || github.ref_name }}
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      tag:
+        type: string
+        description: Existing version tag to build and publish (e.g. v1.1)
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: takt-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build and test on Apple Silicon
+    runs-on: macos-26
+    timeout-minutes: 15
+    outputs:
+      tag: ${{ steps.target.outputs.tag }}
+      commit: ${{ steps.bundle.outputs.commit }}
+    steps:
+      - name: Choose an exact commit or release tag
+        id: target
+        env:
+          REQUESTED_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          tag=""
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            [[ "$GITHUB_REF" == refs/heads/main && -n "$REQUESTED_TAG" ]]
+            tag="$REQUESTED_TAG"
+          elif [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            tag="$GITHUB_REF_NAME"
+          fi
+          if [[ -n "$tag" ]]; then
+            [[ "$tag" =~ ^v[0-9]+\.[0-9]+(\.[0-9]+)?$ ]] || { echo "Invalid version tag"; exit 1; }
+            echo "ref=refs/tags/$tag" >> "$GITHUB_OUTPUT"
+            echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          else
+            echo "ref=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.target.outputs.ref }}
+          persist-credentials: false
+
+      - name: Check version and build
+        id: bundle
+        env:
+          TAG: ${{ steps.target.outputs.tag }}
+        run: |
+          set -euo pipefail
+          version=$(plutil -extract CFBundleShortVersionString raw -o - Info.plist)
+          [[ -z "$TAG" || "$TAG" == "v$version" ]] || { echo "Version mismatch with Info.plist"; exit 1; }
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          ./build.sh
+          lipo -verify_arch arm64 build/Takt.app/Contents/MacOS/Takt
+
+      - name: Run counter and process ranking tests
+        run: ./test.sh
+
+      - name: Package, extract and verify the signed app
+        run: |
+          set -euo pipefail
+          mkdir dist
+          ditto -c -k --norsrc --keepParent build/Takt.app dist/Takt-Mac.zip
+          ditto -x -k dist/Takt-Mac.zip "$RUNNER_TEMP/verify"
+          codesign --verify --strict --verbose=2 "$RUNNER_TEMP/verify/Takt.app"
+          diff -qr build/Takt.app "$RUNNER_TEMP/verify/Takt.app"
+          cd dist
+          shasum -a 256 Takt-Mac.zip > SHA256SUMS
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Takt-macOS-arm64
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    name: Publish GitHub release
+    needs: build
+    if: needs.build.outputs.tag != '' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: Takt-macOS-arm64
+      - name: Publish the tested archive and verify the download
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.build.outputs.tag }}
+          COMMIT: ${{ needs.build.outputs.commit }}
+        run: |
+          set -euo pipefail
+          [[ "$(gh api "repos/$GH_REPO/commits/$TAG" --jq .sha)" == "$COMMIT" ]]
+          sha256sum --check SHA256SUMS
+          cat > notes.md <<'NOTES'
+          **Для Mac с Apple Silicon и macOS 14 или новее.** Интерфейс на русском языке.
+
+          Takt показывает загрузку CPU, GPU и памяти в строке меню. Нажмите на индикатор, чтобы открыть графики за две минуты. Нажмите на график, чтобы увидеть до восьми самых активных процессов, их PID и потребление ресурсов.
+
+          Опрос процессов работает только в открытом списке. Интервал обновления можно выбрать от 1 до 10 секунд. Доступность счётчиков зависит от macOS и драйвера GPU.
+
+          ### Установка
+
+          Скачайте **Takt-Mac.zip** в разделе Assets, распакуйте архив и перенесите Takt.app в папку «Программы». После запуска показатели появятся в строке меню.
+
+          Сборка подписана локально (ad hoc) и не проходила нотариальную проверку Apple.
+          NOTES
+          printf '\n[Инструкция по сборке из исходников](https://github.com/%s/tree/%s#сборка-из-исходников)\n\n' "$GH_REPO" "$TAG" >> notes.md
+          printf '**SHA-256** для Takt-Mac.zip\n\n`%s`\n' "$(cut -d ' ' -f 1 SHA256SUMS)" >> notes.md
+          gh release create "$TAG" Takt-Mac.zip SHA256SUMS --verify-tag \
+            --title "Takt ${TAG#v} для macOS" --notes-file notes.md
+          gh release download "$TAG" --pattern Takt-Mac.zip --dir check
+          (cd check && sha256sum --check ../SHA256SUMS)
