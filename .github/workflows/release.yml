@@ -66,7 +66,7 @@ jobs:
           [[ -z "$TAG" || "$TAG" == "v$version" ]] || { echo "Version mismatch with Info.plist"; exit 1; }
           echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           ./build.sh
-          lipo -verify_arch arm64 build/Takt.app/Contents/MacOS/Takt
+          lipo build/Takt.app/Contents/MacOS/Takt -verify_arch arm64
 
       - name: Run counter and process ranking tests
         run: ./test.sh
