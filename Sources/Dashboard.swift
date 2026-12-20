@@ -9,6 +9,10 @@ enum Settings {
         }
         set { UserDefaults.standard.set(newValue, forKey: "interval") }
     }
+    static var showTemperature: Bool {
+        get { !UserDefaults.standard.bool(forKey: "hideTemperature") }
+        set { UserDefaults.standard.set(!newValue, forKey: "hideTemperature") }
+    }
     static var singleLine: Bool {
         get { UserDefaults.standard.bool(forKey: "singleLine") }
         set { UserDefaults.standard.set(newValue, forKey: "singleLine") }
@@ -206,15 +210,18 @@ final class Dashboard: NSView {
             let path = paths[i]
             plots[i].samples = history.samples
             numbers[i].stringValue = Bar.percent(last[keyPath: path])
+            let detail: String
             if last[keyPath: path] == nil {
-                details[i].stringValue = i == 0 && history.samples.count == 1 ? "Замер…" : "Нет данных"
+                detail = i == 0 && history.samples.count == 1 ? "Замер…" : "Нет данных"
             } else if i == 2, let ram = last.memory {
                 let used = String(format: "%.1f", Double(ram.bytes) / 1_073_741_824).replacingOccurrences(of: ".", with: ",")
-                details[i].stringValue = "\(used) из \(ram.total >> 30) ГБ"
+                detail = "\(used) из \(ram.total >> 30) ГБ"
             } else {
                 let peak = history.samples.compactMap { $0[keyPath: path] }.max()
-                details[i].stringValue = "Пик \(Bar.percent(peak))"
+                detail = "Пик \(Bar.percent(peak))"
             }
+            let temperature = Resource(rawValue: i)?.temperatureLabel(last)
+            details[i].stringValue = [temperature, detail].compactMap { $0 }.joined(separator: " · ")
         }
     }
 }

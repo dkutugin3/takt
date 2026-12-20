@@ -34,6 +34,7 @@ struct Reading {
     let cpu: Double?
     let gpu: Double?
     let memory: MemoryUsage?
+    var temperature = Temperatures()
     var ram: Double? { memory?.percent }
 }
 
@@ -50,6 +51,7 @@ struct History {
 }
 
 final class Metrics {
+    private let temperatures = TemperatureReader()
     private let host = mach_host_self()
     private let total = ProcessInfo.processInfo.physicalMemory
     private let pageSize = UInt64(getpagesize())
@@ -69,17 +71,23 @@ final class Metrics {
     }
 
     func reset() {
+        temperatures.reset()
         previous = nil
         disconnectGPU()
         nextSearch = 0
     }
 
-    func read() -> Reading {
+    func read(includeTemperature: Bool = true) -> Reading {
         let now = ProcessInfo.processInfo.systemUptime
         let current = ticks()
         let cpu = previous.flatMap { current?.usage(since: $0) }
         previous = current
-        return Reading(time: now, cpu: cpu, gpu: graphics(at: now), memory: memory())
+        let temperature = includeTemperature ? temperatures.read(at: now) : Temperatures()
+        return Reading(time: now, cpu: cpu, gpu: graphics(at: now), memory: memory(), temperature: temperature)
+    }
+
+    func resetTemperature() {
+        temperatures.reset()
     }
 
     private func ticks() -> CPUTicks? {

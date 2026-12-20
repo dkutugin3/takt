@@ -1,6 +1,14 @@
 import AppKit
 
 extension Resource {
+    func temperatureLabel(_ reading: Reading) -> String? {
+        switch self {
+        case .cpu: return Temperatures.label(reading.temperature.cpu)
+        case .gpu: return Temperatures.label(reading.temperature.gpu)
+        case .ram: return nil
+        }
+    }
+
     var tint: NSColor {
         let light, dark: NSColor
         switch self {
@@ -199,7 +207,6 @@ final class ProcessPanel: NSView {
         latest = nil
         selector.selectedSegment = kind.rawValue
         heading.stringValue = "↓ " + (kind == .ram ? "Память" : kind.name)
-        subheading.stringValue = kind == .ram ? "Занято" : "Загрузка"
         for row in rows { row.isHidden = true }
         status.stringValue = kind == .ram ? "Получаем данные…" : "Измеряем нагрузку \(kind.name)…"
         status.isHidden = false
@@ -220,7 +227,11 @@ final class ProcessPanel: NSView {
 
     private func updateGraph() {
         plot?.samples = history.samples
-        current.stringValue = Bar.percent(history.samples.last?[keyPath: kind.path])
+        let last = history.samples.last
+        current.stringValue = Bar.percent(last?[keyPath: kind.path])
+        let temperature = last.flatMap(kind.temperatureLabel)
+        subheading.stringValue = temperature ?? (kind == .ram ? "Занято" : "Загрузка")
+        subheading.toolTip = temperature == nil ? nil : "Средняя температура \(kind.name)"
     }
 
     private func show(_ ranking: Ranking) {

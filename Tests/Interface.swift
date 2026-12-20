@@ -41,7 +41,7 @@ struct Interface {
                                  pageSize: 1 << 20, total: 16 << 30)
         let cpu = 18 + Double((i * 317 + i * i * 19) % 56)
         let gpu = 6 + Double((i * 7 + i * i * 11) % 29) + (i % 7 == 4 ? 26 : 0)
-        return Reading(time: Double(i * 5), cpu: cpu, gpu: gpu, memory: memory)
+        return Reading(time: Double(i * 5), cpu: cpu, gpu: gpu, memory: memory, temperature: Temperatures(cpu: 64, gpu: 53))
     }
 
     static func verifyLists(_ dashboard: Dashboard, done: @escaping () -> Void) {
@@ -107,10 +107,22 @@ struct Interface {
             print("Status:", button.frame, button.window?.frame as Any, button.toolTip ?? "nil", button.image?.size as Any)
             render(button, "button")
             let full = MemoryUsage(anonymous: 999, purgeable: 0, wired: 0, compressed: 1, pageSize: 1, total: 1000)
-            let worst = Reading(time: 0, cpu: 100, gpu: 100, memory: full)
+            let worst = Reading(time: 0, cpu: 100, gpu: 100, memory: full, temperature: Temperatures(cpu: 110, gpu: 100))
             renderBar(Bar(worst, singleLine: false), "max")
             renderBar(Bar(worst, singleLine: true), "max-wide")
-            renderBar(Bar(Reading(time: 0, cpu: 8, gpu: 100, memory: example(3).memory), singleLine: false), "bar")
+            var demo = Reading(time: 0, cpu: 8, gpu: 37, memory: example(3).memory)
+            let plain = Bar(demo, singleLine: false)
+            precondition(plain.image().size.width == 111 && !plain.description.contains("°"))
+            demo.temperature = Temperatures(cpu: 64.1, gpu: nil)
+            let partial = Bar(demo, singleLine: false)
+            precondition(partial.degrees == [64, nil, nil])
+            demo.temperature.cpu = 64.35
+            precondition(Bar(demo, singleLine: false) == partial)
+            demo.temperature.gpu = 53
+            let bar = Bar(demo, singleLine: false)
+            precondition(bar.description.contains("CPU 8% · 64 °C, GPU 37% · 53 °C, RAM"))
+            renderBar(bar, "bar")
+            renderBar(Bar(demo, singleLine: true), "bar-wide")
             precondition(button.toolTip?.contains("CPU") == true)
             button.performClick(nil)
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
@@ -140,6 +152,14 @@ struct Interface {
                 print("Second style:", button.frame, button.image?.size as Any)
                 menu.performActionForItem(at: 0)
                 precondition(Settings.singleLine == wasWide)
+                let wasVisible = Settings.showTemperature
+                menu.performActionForItem(at: 1)
+                precondition(Settings.showTemperature != wasVisible)
+                if !Settings.showTemperature {
+                    precondition(button.toolTip?.contains("°") == false && button.image?.size.width == (wasWide ? 204 : 111))
+                }
+                menu.performActionForItem(at: 1)
+                precondition(Settings.showTemperature == wasVisible)
                 verifyLists(dashboard) {
                     popover.close()
                     precondition(delegate.panel == nil)

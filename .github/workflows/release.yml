@@ -68,7 +68,7 @@ jobs:
           ./build.sh
           lipo build/Takt.app/Contents/MacOS/Takt -verify_arch arm64
 
-      - name: Run counter and process ranking tests
+      - name: Test counters, temperature readings and process rankings
         run: ./test.sh
 
       - name: Package, extract and verify the signed app
@@ -115,6 +115,8 @@ jobs:
           **Для Mac с Apple Silicon и macOS 14 или новее.** Интерфейс на русском языке.
 
           Takt показывает загрузку CPU, GPU и памяти в строке меню. Нажмите на индикатор, чтобы открыть графики за две минуты. Нажмите на график, чтобы увидеть до восьми самых активных процессов, их PID и потребление ресурсов.
+
+          Рядом с CPU и GPU видна средняя температура доступных датчиков в °C. Чтобы скрыть градусы и остановить опрос датчиков, снимите галочку «Показывать температуру» в меню «…».
 
           Опрос процессов работает только в открытом списке. Интервал обновления можно выбрать от 1 до 10 секунд. Доступность счётчиков зависит от macOS и драйвера GPU.
 

@@ -12,7 +12,7 @@ if [[ ! -f "$build/Takt.icns" || Tools/Icon.swift -nt "$build/Takt.icns" ]]; the
     "$build/makeicon" "$build/Takt.iconset"
     iconutil -c icns -o "$build/Takt.icns" "$build/Takt.iconset"
 fi
-swiftc "${flags[@]}" -Osize -whole-module-optimization -import-objc-header Sources/ProcessAccess.h -module-name Takt Sources/*.swift -o "$build/Takt"
+swiftc "${flags[@]}" -Osize -whole-module-optimization -import-objc-header Sources/Native.h -module-name Takt Sources/*.swift -o "$build/Takt"
 plutil -lint Info.plist
 cp Info.plist "$app/Contents/"
 cp "$build/Takt.icns" "$app/Contents/Resources/"

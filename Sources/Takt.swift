@@ -82,7 +82,7 @@ final class Takt: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     }
 
     private func sample() {
-        let reading = metrics.read()
+        let reading = metrics.read(includeTemperature: Settings.showTemperature)
         history.record(reading)
         refreshBar(reading)
         if panel?.isShown == true { dashboard?.display(history) }
@@ -154,6 +154,7 @@ final class Takt: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             result.addItem(item)
         }
         add("Показывать в одну строку", #selector(changeLayout), checked: Settings.singleLine)
+        add("Показывать температуру", #selector(changeTemperature), checked: Settings.showTemperature)
         let status = SMAppService.mainApp.status
         let loginTitle = status == .requiresApproval ? "Разрешить автозапуск в настройках…" : "Запускать при входе"
         add(loginTitle, #selector(changeLogin), checked: status == .enabled)
@@ -172,6 +173,12 @@ final class Takt: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     @objc private func changeLayout() {
         Settings.singleLine.toggle()
         if let reading = history.samples.last { refreshBar(reading) }
+    }
+
+    @objc private func changeTemperature() {
+        Settings.showTemperature.toggle()
+        metrics.resetTemperature()
+        if pausedFor.isEmpty { sample() }
     }
 
     @objc private func changeLogin() {
